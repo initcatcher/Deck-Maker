@@ -1,79 +1,108 @@
 ---
 name: deck-maker
-description: Extract useful English vocabulary, idioms, and phrasal verbs from a YouTube video and add them to an Anki deck. Use when the user shares a YouTube link and wants vocabulary cards, Anki cards, or a word deck from it.
+description: Extract flashcards (vocabulary, Q&A, or cloze/fill-in-the-blank) from a YouTube video, webpage, pasted text, or file, and add them to an Anki deck. Use when the user mentions Anki, flashcards, vocabulary, memorize, or cloze cards.
 ---
 
 # Deck Maker
 
-Turn a YouTube video's subtitles into an Anki vocabulary deck, with the user
-reviewing the extracted expressions in chat before anything is written to Anki.
+Turn any source (YouTube video, webpage, pasted text/conversation, or local file)
+into Anki cards, with the user reviewing the extracted cards in chat before
+anything is written to Anki. Deck Maker's MCP server handles two things only:
+fetching YouTube subtitles (`prepare_video`) and writing cards to Anki
+(`add_cards`, `build_apkg`). Everything else -- fetching non-YouTube content,
+choosing what to extract, and presenting it for review -- is done by you.
 
-## Workflow
+## 1. Figure out the input
 
-1. Call `prepare_video` with the video URL. Defaults are `sub_langs="en"` and
-   `allow_auto_subs=true` — only override these if the user asks for a different
-   language or wants to require manual (non-auto-generated) subtitles.
-2. Read the `transcript` field of the response and the `extraction_rules` it
-   includes. Extract 5-20 vocabulary/idiom/phrasal-verb candidates from the
-   transcript, following the selection rules below.
-3. Present the candidates to the user as a markdown table with these columns:
-   `Expression | 뜻(KO) | Meaning (EN) | Example`. Ask the user to remove or edit
-   any entries before syncing.
-4. Apply whatever edits/removals the user requests. Do not sync anything the
-   user hasn't seen and approved.
-5. Call `list_anki_decks` to confirm the target deck exists (or will be created).
-   Default deck name is `English` unless the user names a different one. Then
-   call `sync_to_anki` with the final, approved candidate list and the
-   `video_id` from step 1.
-6. Report the result back to the user: how many cards were added vs. updated,
-   and the deck name.
+- YouTube URL -> call `prepare_video` to get subtitles and a transcript.
+- Any other URL -> fetch it yourself (e.g. WebFetch) and read the page content.
+- Pasted text or something already in the conversation -> use it directly, no
+  fetching needed.
+- A file path -> read the file directly.
 
-`submit_candidates` is optional: call it if you want a `candidates.json` record
-of the extraction saved to the run directory before/alongside syncing. It is not
-required for the sync to work.
+## 2. Decide the deck
 
-## Selection rules
+1. If the user names a deck, use it.
+2. Otherwise call `get_config` and use `default_deck` if set.
+3. Otherwise call `list_anki_decks`, show the user the existing decks, and ask
+   which to use (or what new deck to create -- decks that don't exist yet are
+   created automatically, no separate step needed). If they'd like it
+   remembered, call `set_config(default_deck=...)`.
 
-When choosing which expressions to extract from the transcript:
+## 3. Decide the domain and note type
 
-- Prefer expressions that are actually useful in everyday conversation over
-  ones that are merely present in the transcript.
-- Use the exact subtitle sentence as the example whenever possible — don't
-  paraphrase it.
-- Return roughly 5 to 20 candidates. Fewer is fine if the video is short.
-- Avoid proper nouns, filler words ("um", "like"), and obvious basic words
-  unless the usage is idiomatic (e.g. "look" is boring, "look up to" is not).
-- If the subtitles look noisy, auto-generated, or unreliable, prefer returning
-  fewer high-confidence candidates over a long noisy list.
+- Language-learning content (vocabulary, idioms, phrasal verbs, grammar in a
+  human language) -> `note_type="vocab"`. Figure out target/native language
+  from the conversation, or `get_config` (`target_lang`/`native_lang`), or ask.
+- Technical material -- syntax, APIs, CLI commands, config flags -> prefer
+  `note_type="cloze"`.
+- Conceptual explanations, definitions, general facts/trivia -> `note_type="basic"`.
 
-### Quality bar
+When in doubt, ask the user which type fits, or offer a mix (e.g. cloze for
+commands, basic for concept questions) in the same batch as separate
+`add_cards` calls per note type.
 
-Aim for the level of usefulness in expressions like "stuck in a rut" or "give
-it a shot" — phrases a Korean learner of English would genuinely want to add
-to their active vocabulary, not just any two-word combination that happens to
-appear in the transcript. When in doubt, ask: would a learner actually reuse
-this expression in a real conversation?
+## 4. Extraction criteria per note type
 
-## Fallback: no MCP tools available
+**vocab** -- same bar as before, now for any language pair:
+- Prefer expressions genuinely useful in everyday conversation, not just
+  anything that appears in the source.
+- Use the exact source sentence as the example whenever possible.
+- Return roughly 5-20 candidates; fewer is fine for short sources.
+- Skip proper nouns, filler words, and words that aren't idiomatic in context.
 
-If the `deck-maker` MCP tools are not available, fall back to the CLI via Bash:
+**cloze** -- blank out the token the learner would actually have to type or
+recall, not a whole sentence. Example:
+`std::vector remove last element: {{c1::pop_back()}}`. Multiple blanks in one
+card are fine (`{{c1::...}}`, `{{c2::...}}`) when they're tightly related.
+
+**basic** -- one card = one fact. The front should be a question the user
+could plausibly ask themselves (self-testable), not a raw statement.
+
+## 5. Review before syncing
+
+Present the extracted cards to the user as a markdown table (columns depend on
+note type: vocab = Expression | Meaning | Meaning (target) | Example; cloze =
+Text | Extra; basic = Front | Back). Let the user edit or remove entries.
+Never call `add_cards` on anything the user hasn't seen and approved.
+
+Once approved, call `add_cards(deck_name, note_type, cards, ...)` with the
+final list. Pass `source_url`/`source_title` (or the `video_id` from
+`prepare_video`, which backfills them from its metadata) so cards carry a
+Source field back to where they came from.
+
+## 6. Report back
+
+Tell the user how many cards were added vs. updated (from `add_cards`'
+response), the deck name, and surface any per-card `errors`.
+
+### If Anki isn't running
+
+If `add_cards` fails because Anki/AnkiConnect isn't running, call `build_apkg`
+instead (same arguments, plus `note_type`) and tell the user to double-click
+the resulting `.apkg` file to import it into Anki.
+
+## CLI fallback (YouTube + vocab only)
+
+If the `deck-maker` MCP tools are not available, fall back to the CLI via
+Bash. This path only covers the YouTube-to-vocab workflow:
 
 ```bash
 uv run deck-maker prepare <url> --allow-auto-subs
 ```
 
 This writes `runs/<video-id>/transcript.txt` and `runs/<video-id>/metadata.json`.
-Read the transcript, extract candidates the same way as above, then write
-`runs/<video-id>/candidates.json` in this shape:
+Read the transcript, extract candidates the same way as the vocab rules above,
+then write `runs/<video-id>/candidates.json` in this shape:
 
 ```json
 {
   "candidates": [
     {
       "expression": "give it a shot",
-      "meaning_ko": "한번 해보다",
-      "meaning_en": "to try something",
-      "example_from_subtitle": "Just give it a shot."
+      "meaning": "한번 해보다",
+      "meaning_target": "to try something",
+      "example": "Just give it a shot."
     }
   ]
 }
@@ -86,9 +115,9 @@ uv run deck-maker review <run_dir> -y
 uv run deck-maker sync <run_dir> --anki-deck English
 ```
 
-## If Anki isn't running
+If sync fails because Anki/AnkiConnect isn't running, build a standalone
+`.apkg` instead:
 
-If `sync_to_anki` (or `deck-maker sync`) fails because Anki/AnkiConnect isn't
-running, offer to build a standalone `.apkg` file instead: call `build_apkg`
-(or run `uv run deck-maker build <run_dir> --deck-name English`), then tell the
-user to double-click the resulting `.apkg` file to import it into Anki.
+```bash
+uv run deck-maker build <run_dir> --deck-name English
+```

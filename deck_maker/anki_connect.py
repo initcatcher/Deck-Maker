@@ -6,24 +6,11 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
-from .anki import MODEL_NAME
-from .candidates import Candidate
+from .candidates import Candidate, candidate_to_vocab_fields
+from .note_types import NOTE_TYPES, NoteType
 from .text import normalize_key
 
-
 ANKI_CONNECT_URL = "http://127.0.0.1:8765"
-FIELDS = ["Expression", "MeaningKorean", "MeaningEnglish", "ExampleFromSubtitle"]
-CSS = """
-.card { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 20px; text-align: left; color: #111; background: #fff; }
-h2 { font-size: 28px; margin-bottom: 16px; }
-"""
-CARD_TEMPLATES = [
-    {
-        "Name": "Expression",
-        "Front": "<h2>{{Expression}}</h2>",
-        "Back": "{{FrontSide}}<hr><p><b>KO</b>: {{MeaningKorean}}</p><p><b>EN</b>: {{MeaningEnglish}}</p><p><b>Example</b>: {{ExampleFromSubtitle}}</p>",
-    }
-]
 
 
 @dataclass(frozen=True)
@@ -60,30 +47,30 @@ class AnkiConnectClient:
         return raw.get("result")
 
 
-def sync_candidates_to_anki(
-    candidates: list[Candidate],
+def sync_notes(
+    notes: list[dict[str, str]],
     deck_name: str,
+    note_type: NoteType,
     client: Any = None,
 ) -> SyncResult:
-    if not candidates:
-        raise ValueError("No approved candidates to sync")
+    if not notes:
+        raise ValueError("No notes to sync")
     client = client or AnkiConnectClient()
-    _ensure_deck_and_model(client, deck_name)
-    existing = _existing_notes_by_expression(client, deck_name)
+    _ensure_deck_and_model(client, deck_name, note_type)
+    existing = _existing_notes_by_key(client, deck_name, note_type)
 
     added = 0
     updated = 0
-    for candidate in candidates:
-        expression_key = normalize_key(candidate.expression)
-        fields = _fields(candidate)
-        note_id = existing.get(expression_key)
+    for fields in notes:
+        key = normalize_key(fields.get(note_type.dedup_field, ""))
+        note_id = existing.get(key)
         if note_id is None:
             client.request(
                 "addNote",
                 {
                     "note": {
                         "deckName": deck_name,
-                        "modelName": MODEL_NAME,
+                        "modelName": note_type.model_name,
                         "fields": fields,
                         "tags": ["deck-maker"],
                         "options": {
@@ -112,43 +99,53 @@ def sync_candidates_to_anki(
         )
         updated += 1
 
-    return SyncResult(deck_name=deck_name, added=added, updated=updated, total=len(candidates))
+    return SyncResult(deck_name=deck_name, added=added, updated=updated, total=len(notes))
 
 
-def _ensure_deck_and_model(client: Any, deck_name: str) -> None:
+def sync_candidates_to_anki(
+    candidates: list[Candidate],
+    deck_name: str,
+    client: Any = None,
+) -> SyncResult:
+    """Compat wrapper: map Candidates to `vocab` (v2 model) fields and sync them."""
+    if not candidates:
+        raise ValueError("No approved candidates to sync")
+    notes = [candidate_to_vocab_fields(candidate) for candidate in candidates]
+    return sync_notes(notes, deck_name, NOTE_TYPES["vocab"], client=client)
+
+
+def _ensure_deck_and_model(client: Any, deck_name: str, note_type: NoteType) -> None:
     client.request("createDeck", {"deck": deck_name})
     model_names = client.request("modelNames") or []
-    if MODEL_NAME in model_names:
+    if note_type.model_name in model_names:
         return
-    client.request(
-        "createModel",
-        {
-            "modelName": MODEL_NAME,
-            "inOrderFields": FIELDS,
-            "css": CSS,
-            "cardTemplates": CARD_TEMPLATES,
-        },
-    )
+    params: dict[str, Any] = {
+        "modelName": note_type.model_name,
+        "inOrderFields": note_type.fields,
+        "css": note_type.css,
+        "cardTemplates": [
+            {
+                "Name": template["name"],
+                "Front": template["qfmt"],
+                "Back": template["afmt"],
+            }
+            for template in note_type.card_templates
+        ],
+    }
+    if note_type.is_cloze:
+        params["isCloze"] = True
+    client.request("createModel", params)
 
 
-def _existing_notes_by_expression(client: Any, deck_name: str) -> dict[str, int]:
-    query = f'deck:"{deck_name}" note:"{MODEL_NAME}"'
+def _existing_notes_by_key(client: Any, deck_name: str, note_type: NoteType) -> dict[str, int]:
+    query = f'deck:"{deck_name}" note:"{note_type.model_name}"'
     note_ids = client.request("findNotes", {"query": query}) or []
     if not note_ids:
         return {}
     notes = client.request("notesInfo", {"notes": note_ids}) or []
     existing: dict[str, int] = {}
     for note in notes:
-        expression = note.get("fields", {}).get("Expression", {}).get("value", "")
-        if expression:
-            existing[normalize_key(expression)] = int(note["noteId"])
+        value = note.get("fields", {}).get(note_type.dedup_field, {}).get("value", "")
+        if value:
+            existing[normalize_key(value)] = int(note["noteId"])
     return existing
-
-
-def _fields(candidate: Candidate) -> dict[str, str]:
-    return {
-        "Expression": candidate.expression,
-        "MeaningKorean": candidate.meaning_ko,
-        "MeaningEnglish": candidate.meaning_en,
-        "ExampleFromSubtitle": candidate.example_from_subtitle,
-    }

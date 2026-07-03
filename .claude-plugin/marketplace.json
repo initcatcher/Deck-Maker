@@ -5,7 +5,7 @@
     {
       "name": "deck-maker",
       "source": "./",
-      "description": "Turn YouTube videos into Anki vocabulary decks: fetch subtitles, extract useful expressions with Claude, review in chat, sync to Anki."
+      "description": "Turn YouTube videos, webpages, or text into Anki cards (vocab/basic/cloze): fetch content, extract useful cards with Claude, review in chat, sync to Anki."
     }
   ]
 }

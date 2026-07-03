@@ -31,5 +31,5 @@ Write only valid JSON to `candidates.json` using this shape:
 """
 
 
-def write_prompt(path: Path, source_url: str, source_title: str) -> None:
+def write_prompt(path: Path) -> None:
     path.write_text(PROMPT_TEMPLATE, encoding="utf-8")

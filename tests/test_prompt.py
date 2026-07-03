@@ -6,7 +6,7 @@ from deck_maker.prompt import write_prompt
 def test_write_prompt_keeps_json_template(tmp_path: Path) -> None:
     path = tmp_path / "extract_prompt.md"
 
-    write_prompt(path, "https://youtu.be/example", "Example Title")
+    write_prompt(path)
 
     text = path.read_text(encoding="utf-8")
     assert '"candidates": [' in text

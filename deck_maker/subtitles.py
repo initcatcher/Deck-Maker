@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,28 @@ class SubtitleDownload:
     title: str
     language: str
     automatic: bool
+
+
+def write_run_metadata(run_dir: Path, url: str, result: SubtitleDownload) -> Path:
+    """Write the run's metadata.json (shared by the CLI and the MCP server)."""
+    metadata_path = run_dir / "metadata.json"
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "source_url": url,
+                "source_title": result.title,
+                "video_id": result.video_id,
+                "subtitle_language": result.language,
+                "subtitle_automatic": result.automatic,
+                "subtitle_path": str(result.subtitle_path),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return metadata_path
 
 
 def download_subtitles(

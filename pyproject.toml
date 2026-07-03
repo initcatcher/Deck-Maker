@@ -1,7 +1,7 @@
 [project]
 name = "deck-maker"
-version = "0.1.0"
-description = "Turn YouTube videos into Anki vocabulary decks: fetch subtitles, extract useful expressions with an LLM, review, sync to Anki."
+version = "0.2.0"
+description = "Turn YouTube videos, webpages, or text into Anki cards (vocab/basic/cloze): fetch content, extract useful cards with an LLM, review, sync to Anki."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

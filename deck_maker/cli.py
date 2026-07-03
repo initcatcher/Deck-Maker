@@ -11,7 +11,8 @@ from .candidates import load_candidates, remove_duplicates, write_candidates
 from .paths import default_run_dir
 from .prompt import write_prompt
 from .review import review_candidates
-from .subtitles import download_subtitles
+from .subtitles import download_subtitles, write_run_metadata
+from .text import safe_filename, split_langs
 from .transcript import parse_subtitle_file, write_transcript
 
 
@@ -49,7 +50,7 @@ def prepare(args: argparse.Namespace) -> int:
     result = download_subtitles(
         args.url,
         run_dir,
-        _split_langs(args.sub_langs),
+        split_langs(args.sub_langs),
         allow_auto_subs=args.allow_auto_subs,
     )
     chunks = parse_subtitle_file(result.subtitle_path)
@@ -58,25 +59,9 @@ def prepare(args: argparse.Namespace) -> int:
 
     transcript_path = run_dir / "transcript.txt"
     prompt_path = run_dir / "extract_prompt.md"
-    metadata_path = run_dir / "metadata.json"
     write_transcript(chunks, transcript_path)
-    write_prompt(prompt_path, args.url, result.title)
-    metadata_path.write_text(
-        json.dumps(
-            {
-                "source_url": args.url,
-                "source_title": result.title,
-                "video_id": result.video_id,
-                "subtitle_language": result.language,
-                "subtitle_automatic": result.automatic,
-                "subtitle_path": str(result.subtitle_path),
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    write_prompt(prompt_path)
+    write_run_metadata(run_dir, args.url, result)
     print(f"Run directory: {run_dir}")
     print(f"Transcript: {transcript_path}")
     print(f"Prompt: {prompt_path}")
@@ -116,7 +101,7 @@ def build(args: argparse.Namespace) -> int:
         source_url=metadata.get("source_url", ""),
         source_title=metadata.get("source_title", ""),
     )
-    output_path = Path(args.output or run_dir / f"{_safe_filename(args.deck_name)}.apkg")
+    output_path = Path(args.output or run_dir / f"{safe_filename(args.deck_name)}.apkg")
     build_deck(approved, args.deck_name, output_path)
     print(f"Anki package: {output_path}")
     return 0
@@ -231,11 +216,3 @@ def _metadata(run_dir: Path) -> dict[str, str]:
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _split_langs(value: str) -> list[str]:
-    return [item.strip() for item in value.split(",") if item.strip()]
-
-
-def _safe_filename(value: str) -> str:
-    return "".join(ch if ch.isalnum() or ch in {"-", "_"} else "-" for ch in value).strip("-") or "deck"
