@@ -2,15 +2,9 @@ from pathlib import Path
 import sqlite3
 import zipfile
 
-from deck_maker.anki import build_deck, build_deck_from_notes, deterministic_guid
+from deck_maker.anki import build_deck, build_deck_from_notes
 from deck_maker.candidates import Candidate
 from deck_maker.note_types import NOTE_TYPES
-
-
-def test_guid_is_deterministic() -> None:
-    candidate = _candidate()
-
-    assert deterministic_guid(candidate) == deterministic_guid(candidate)
 
 
 def test_build_deck_smoke(tmp_path: Path) -> None:

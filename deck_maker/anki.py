@@ -9,12 +9,6 @@ from .candidates import Candidate, candidate_to_vocab_fields
 from .note_types import NOTE_TYPES, NoteType
 from .text import normalize_key
 
-# Legacy v1 model. Kept only so old code/tests that reference it keep working;
-# new decks are built with the `vocab` v2 model from note_types.py.
-MODEL_ID = 2070307184
-MODEL_NAME = "Deck Maker Vocabulary"
-
-
 def build_deck(candidates: list[Candidate], deck_name: str, output_path: Path) -> Path:
     """Compat helper: build a deck of `vocab` (v2 model) notes from Candidates."""
     if not candidates:
@@ -52,24 +46,13 @@ def build_deck_from_notes(
     return output_path
 
 
-def deterministic_guid(candidate: Candidate) -> str:
-    return genanki.guid_for(
-        candidate.source_url,
-        normalize_key(candidate.expression),
-        normalize_key(candidate.example),
-    )
-
-
 def _model(note_type: NoteType) -> genanki.Model:
     model_type = genanki.Model.CLOZE if note_type.is_cloze else genanki.Model.FRONT_BACK
     return genanki.Model(
         note_type.model_id,
         note_type.model_name,
         fields=[{"name": name} for name in note_type.fields],
-        templates=[
-            {"name": template["name"], "qfmt": template["qfmt"], "afmt": template["afmt"]}
-            for template in note_type.card_templates
-        ],
+        templates=list(note_type.card_templates),
         css=note_type.css,
         model_type=model_type,
     )

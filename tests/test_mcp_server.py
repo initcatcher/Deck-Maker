@@ -25,7 +25,7 @@ That paid off.
 
 class FakeAnkiClient:
     """A minimal in-memory stand-in for AnkiConnect that keeps state across calls,
-    so sequential add_cards/sync_to_anki calls behave like a real Anki instance
+    so sequential add_cards calls behave like a real Anki instance
     (create-once models, add-then-update dedup)."""
 
     def __init__(self) -> None:
@@ -377,49 +377,6 @@ def test_add_cards_dedup_add_then_update(
     second = mcp_server.add_cards("CPP", "cloze", [card])
     assert second["added"] == 0
     assert second["updated"] == 1
-
-
-def test_sync_to_anki_adds_and_writes_approved(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("DECK_MAKER_HOME", str(tmp_path))
-    fake = FakeAnkiClient()
-    monkeypatch.setattr(mcp_server, "AnkiConnectClient", lambda *args, **kwargs: fake)
-
-    result = mcp_server.sync_to_anki("English", [_candidate_dict()], video_id="vid1")
-
-    assert result == {"deck_name": "English", "added": 1, "updated": 0, "total": 1}
-    approved_path = mcp_server.runs_root() / "vid1" / "approved.json"
-    assert approved_path.exists()
-    saved = json.loads(approved_path.read_text(encoding="utf-8"))
-    assert saved["candidates"][0]["expression"] == "pay off"
-
-
-def test_sync_to_anki_updates_existing_without_video_id(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("DECK_MAKER_HOME", str(tmp_path))
-    fake = FakeAnkiClient()
-    monkeypatch.setattr(mcp_server, "AnkiConnectClient", lambda *args, **kwargs: fake)
-
-    mcp_server.sync_to_anki("English", [_candidate_dict("Pay Off")])
-    result = mcp_server.sync_to_anki("English", [_candidate_dict("pay off")])
-
-    assert result["added"] == 0
-    assert result["updated"] == 1
-    # no video_id -> no run dir/approved.json should be created
-    assert not (mcp_server.runs_root()).exists() or list(mcp_server.runs_root().iterdir()) == []
-
-
-def test_sync_to_anki_raises_on_invalid_candidate(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("DECK_MAKER_HOME", str(tmp_path))
-    fake = FakeAnkiClient()
-    monkeypatch.setattr(mcp_server, "AnkiConnectClient", lambda *args, **kwargs: fake)
-
-    with pytest.raises(ValueError):
-        mcp_server.sync_to_anki("English", [{"expression": "bad"}])
 
 
 def test_build_apkg_defaults_output_to_run_dir(

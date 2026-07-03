@@ -8,7 +8,7 @@ from mcp.server.fastmcp import FastMCP
 
 from .anki import build_deck_from_notes
 from .anki_connect import AnkiConnectClient, sync_notes
-from .candidates import Candidate, candidate_to_vocab_fields, remove_duplicates, source_field, write_candidates
+from .candidates import Candidate, candidate_to_vocab_fields, source_field
 from .config import load_config, save_config
 from .note_types import NOTE_TYPES, NoteType
 from .paths import default_run_dir, runs_root
@@ -139,22 +139,9 @@ def add_cards(
         A dict with deck_name, note_type, added, updated, total note counts, and
         errors (list of {index, message} for cards that failed validation).
     """
-    if note_type not in NOTE_TYPES:
-        raise ValueError(f"Unknown note_type {note_type!r}. Expected one of {sorted(NOTE_TYPES)}")
-    resolved_note_type = NOTE_TYPES[note_type]
-
-    run_dir = runs_root() / video_id if video_id else None
-    metadata = _read_metadata(run_dir) if run_dir else {}
-    resolved_source_url = source_url or metadata.get("source_url", "")
-    resolved_source_title = source_title or metadata.get("source_title", "")
-
-    notes, errors = _build_notes(note_type, cards, resolved_source_url, resolved_source_title)
-    deduped = _dedup_notes(resolved_note_type, notes)
-
-    if not deduped:
-        detail = "; ".join(f"card {err['index']}: {err['message']}" for err in errors)
-        raise ValueError(f"No valid cards to add. {detail}".strip())
-
+    resolved_note_type, _, deduped, errors = _resolve_cards(
+        note_type, cards, source_url, source_title, video_id, strict=False
+    )
     result = sync_notes(deduped, deck_name, resolved_note_type, client=AnkiConnectClient())
 
     return {
@@ -164,46 +151,6 @@ def add_cards(
         "updated": result.updated,
         "total": result.total,
         "errors": errors,
-    }
-
-
-def sync_to_anki(deck_name: str, candidates: list[dict[str, Any]], video_id: str = "") -> dict[str, Any]:
-    """Sync approved vocabulary candidates directly into a running Anki deck.
-
-    Kept for backward compatibility; prefer add_cards(note_type="vocab", ...) for new
-    integrations, which also supports "basic" and "cloze" note types.
-
-    Before calling this, always show the candidate list to the user and get their
-    approval/edits -- never sync unreviewed candidates. This requires Anki to be
-    open with the AnkiConnect add-on installed; if that fails, use build_apkg
-    instead as a fallback.
-
-    Args:
-        deck_name: Name of the Anki deck to add/update notes in (created if needed).
-        candidates: Final, user-approved list of candidate dicts.
-        video_id: Optional video_id from prepare_video. If given, source_url/title
-            are backfilled from metadata.json and an approved.json snapshot is
-            written to the run directory.
-
-    Returns:
-        A dict with deck_name, added, updated, and total note counts.
-    """
-    if video_id:
-        run_dir = runs_root() / video_id
-        metadata = _read_metadata(run_dir)
-        parsed = _parse_candidates_strict(candidates, metadata)
-        approved = remove_duplicates(parsed)
-        if not approved:
-            raise ValueError("No candidates to sync")
-        run_dir.mkdir(parents=True, exist_ok=True)
-        write_candidates(run_dir / "approved.json", approved)
-
-    result = add_cards(deck_name, "vocab", candidates, video_id=video_id)
-    return {
-        "deck_name": result["deck_name"],
-        "added": result["added"],
-        "updated": result["updated"],
-        "total": result["total"],
     }
 
 
@@ -235,22 +182,9 @@ def build_apkg(
     Returns:
         A dict with output_path and count (number of notes written).
     """
-    if note_type not in NOTE_TYPES:
-        raise ValueError(f"Unknown note_type {note_type!r}. Expected one of {sorted(NOTE_TYPES)}")
-    resolved_note_type = NOTE_TYPES[note_type]
-
-    run_dir = runs_root() / video_id if video_id else None
-    metadata = _read_metadata(run_dir) if run_dir else {}
-    resolved_source_url = source_url or metadata.get("source_url", "")
-    resolved_source_title = source_title or metadata.get("source_title", "")
-
-    notes, errors = _build_notes(note_type, cards, resolved_source_url, resolved_source_title)
-    if errors:
-        detail = "; ".join(f"card {err['index']}: {err['message']}" for err in errors)
-        raise ValueError(f"Invalid cards: {detail}")
-    deduped = _dedup_notes(resolved_note_type, notes)
-    if not deduped:
-        raise ValueError("No cards to build")
+    resolved_note_type, run_dir, deduped, _ = _resolve_cards(
+        note_type, cards, source_url, source_title, video_id, strict=True
+    )
 
     if output_path:
         target = Path(output_path)
@@ -317,6 +251,42 @@ def _read_metadata(run_dir: Path | None) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _error_detail(errors: list[dict[str, Any]]) -> str:
+    return "; ".join(f"card {err['index']}: {err['message']}" for err in errors)
+
+
+def _resolve_cards(
+    note_type: str,
+    cards: list[dict[str, Any]],
+    source_url: str,
+    source_title: str,
+    video_id: str,
+    strict: bool,
+) -> tuple[NoteType, Path | None, list[dict[str, str]], list[dict[str, Any]]]:
+    """Validate cards for a note type and resolve their run dir and Source field.
+
+    strict=True raises on any invalid card; strict=False collects per-card errors.
+    """
+    if note_type not in NOTE_TYPES:
+        raise ValueError(f"Unknown note_type {note_type!r}. Expected one of {sorted(NOTE_TYPES)}")
+    resolved_note_type = NOTE_TYPES[note_type]
+
+    run_dir = runs_root() / video_id if video_id else None
+    metadata = _read_metadata(run_dir)
+    notes, errors = _build_notes(
+        note_type,
+        cards,
+        source_url or metadata.get("source_url", ""),
+        source_title or metadata.get("source_title", ""),
+    )
+    if strict and errors:
+        raise ValueError(f"Invalid cards: {_error_detail(errors)}")
+    deduped = _dedup_notes(resolved_note_type, notes)
+    if not deduped:
+        raise ValueError(f"No valid cards. {_error_detail(errors)}".strip())
+    return resolved_note_type, run_dir, deduped, errors
+
+
 def _build_notes(
     note_type: str,
     cards: list[dict[str, Any]],
@@ -353,8 +323,6 @@ def _build_notes(
                     raise ValueError("text must contain a cloze marker like {{c1::...}}")
                 extra = str(item.get("extra", "")).strip()
                 fields = {"Text": text, "Extra": extra, "Source": default_source}
-            else:
-                raise ValueError(f"unsupported note_type: {note_type}")
         except ValueError as exc:
             errors.append({"index": index, "message": str(exc)})
             continue
@@ -374,37 +342,9 @@ def _dedup_notes(note_type: NoteType, notes: list[dict[str, str]]) -> list[dict[
     return unique
 
 
-def _parse_candidates_lenient(
-    candidates: list[dict[str, Any]],
-    metadata: dict[str, Any],
-) -> tuple[list[Candidate], list[dict[str, Any]]]:
-    source_url = str(metadata.get("source_url", ""))
-    source_title = str(metadata.get("source_title", ""))
-    parsed: list[Candidate] = []
-    errors: list[dict[str, Any]] = []
-    for index, item in enumerate(candidates, start=1):
-        if not isinstance(item, dict):
-            errors.append({"index": index, "message": "expected object"})
-            continue
-        try:
-            parsed.append(Candidate.from_dict(item, source_url=source_url, source_title=source_title))
-        except ValueError as exc:
-            errors.append({"index": index, "message": str(exc)})
-    return parsed, errors
-
-
-def _parse_candidates_strict(candidates: list[dict[str, Any]], metadata: dict[str, Any]) -> list[Candidate]:
-    parsed, errors = _parse_candidates_lenient(candidates, metadata)
-    if errors:
-        detail = "; ".join(f"candidate {err['index']}: {err['message']}" for err in errors)
-        raise ValueError(f"Invalid candidates: {detail}")
-    return parsed
-
-
 mcp = FastMCP("deck-maker")
 mcp.tool()(prepare_video)
 mcp.tool()(add_cards)
-mcp.tool()(sync_to_anki)
 mcp.tool()(build_apkg)
 mcp.tool()(list_anki_decks)
 mcp.tool()(get_config)
