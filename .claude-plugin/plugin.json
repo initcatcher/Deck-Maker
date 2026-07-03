@@ -1,0 +1,13 @@
+{
+  "name": "deck-maker",
+  "description": "Turn YouTube videos into Anki vocabulary decks: fetch subtitles, extract useful expressions with Claude, review in chat, sync to Anki.",
+  "version": "0.1.0",
+  "author": { "name": "initcatcher" },
+  "repository": "https://github.com/initcatcher/Deck-Maker",
+  "mcpServers": {
+    "deck-maker": {
+      "command": "uv",
+      "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "deck-maker-mcp"]
+    }
+  }
+}

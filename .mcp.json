@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "deck-maker": {
+      "command": "uv",
+      "args": ["run", "--project", ".", "deck-maker-mcp"]
+    }
+  }
+}
