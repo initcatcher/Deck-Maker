@@ -1,0 +1,65 @@
+<svg width="1280" height="340" viewBox="0 0 1280 340" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Deck Maker — YouTube to Claude to Anki flashcards">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#182A47"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7C9CFF"/>
+      <stop offset="1" stop-color="#57D9A3"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="340" fill="url(#bg)"/>
+
+  <!-- subtle grid dots -->
+  <g fill="#FFFFFF" opacity="0.04">
+    <circle cx="60" cy="60" r="2"/><circle cx="160" cy="40" r="2"/><circle cx="260" cy="80" r="2"/>
+    <circle cx="120" cy="260" r="2"/><circle cx="240" cy="300" r="2"/><circle cx="380" cy="270" r="2"/>
+    <circle cx="520" cy="50" r="2"/><circle cx="620" cy="290" r="2"/><circle cx="480" cy="300" r="2"/>
+  </g>
+
+  <!-- title block -->
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="80" y="150" font-size="64" font-weight="800" fill="#FFFFFF" letter-spacing="-1">Deck Maker</text>
+    <text x="80" y="200" font-size="26" font-weight="600" fill="url(#accent)">YouTube&#160;&#160;&#8594;&#160;&#160;Claude&#160;&#160;&#8594;&#160;&#160;Anki flashcards</text>
+    <text x="80" y="242" font-size="17" fill="#8CA3C7">Watch anything. Ask Claude. Review in chat. Remember forever.</text>
+    <text x="80" y="270" font-size="17" fill="#8CA3C7">Vocab &#183; Q&amp;A &#183; Cloze — for languages, code, and commands.</text>
+  </g>
+
+  <!-- card 1: vocab -->
+  <g transform="translate(720 70) rotate(-4)" filter="url(#shadow)">
+    <rect width="240" height="120" rx="14" fill="#FFFFFF"/>
+    <rect x="0" y="0" width="240" height="6" rx="3" fill="#7C9CFF"/>
+    <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+      <text x="20" y="48" font-size="24" font-weight="700" fill="#0B1220">pay off</text>
+      <text x="20" y="78" font-size="16" fill="#3D4C63">&#49457;&#44284;&#47484; &#45236;&#45796;</text>
+      <text x="20" y="102" font-size="12" fill="#8CA3C7">All that practice paid off.</text>
+    </g>
+  </g>
+
+  <!-- card 2: cloze -->
+  <g transform="translate(990 110) rotate(3)" filter="url(#shadow)">
+    <rect width="240" height="120" rx="14" fill="#FFFFFF"/>
+    <rect x="0" y="0" width="240" height="6" rx="3" fill="#57D9A3"/>
+    <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">
+      <text x="20" y="52" font-size="15" fill="#0B1220">vec.<tspan fill="#1FA779" font-weight="700">[...]</tspan>()</text>
+      <text x="20" y="80" font-size="12" fill="#3D4C63">removes the last element</text>
+      <text x="20" y="102" font-size="11" fill="#8CA3C7">cloze &#183; C++</text>
+    </g>
+  </g>
+
+  <!-- card 3: basic -->
+  <g transform="translate(760 210) rotate(2)" filter="url(#shadow)">
+    <rect width="240" height="100" rx="14" fill="#FFFFFF"/>
+    <rect x="0" y="0" width="240" height="6" rx="3" fill="#F2B84B"/>
+    <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+      <text x="20" y="44" font-size="16" font-weight="700" fill="#0B1220">Q. What does grep -r do?</text>
+      <text x="20" y="72" font-size="13" fill="#3D4C63">Searches directories recursively</text>
+      <text x="20" y="90" font-size="11" fill="#8CA3C7">basic &#183; Linux</text>
+    </g>
+  </g>
+</svg>

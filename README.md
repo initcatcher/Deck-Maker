@@ -1,54 +1,98 @@
+<div align="center">
+
+<img src="docs/assets/banner.svg" alt="Deck Maker — YouTube to Claude to Anki flashcards" width="100%"/>
+
 # Deck Maker
 
-유튜브 영상, 웹페이지, 텍스트에서 외울 만한 내용을 뽑아 **Anki 카드로 자동으로 만들어 주는 도구**입니다.
+**Turn YouTube videos, webpages, or any text into Anki flashcards — by just asking Claude.**
 
-Claude에게 이렇게 말하면 끝납니다:
+[![Release](https://img.shields.io/github/v/release/initcatcher/Deck-Maker?color=57D9A3)](https://github.com/initcatcher/Deck-Maker/releases)
+[![License: MIT](https://img.shields.io/github/license/initcatcher/Deck-Maker?color=7C9CFF)](LICENSE)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue)](pyproject.toml)
+[![MCP Server](https://img.shields.io/badge/MCP-server-8A2BE2)](https://modelcontextprotocol.io)
+[![Claude Code Plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 
-> "이 영상에서 영어 표현 뽑아서 Anki에 넣어줘 https://www.youtube.com/watch?v=..."
+**English** | [한국어](README.ko.md)
 
-Claude가 자막을 내려받아 유용한 표현을 골라 표로 보여주고, 여러분이 확인하면 Anki 덱에 카드가 들어갑니다. 영어뿐 아니라 중국어 같은 다른 언어, 그리고 C++ 문법·리눅스 명령어 같은 **어학 밖 암기**에도 쓸 수 있습니다.
+</div>
 
 ---
 
-## 1. 준비물 (처음 한 번만)
+```text
+You:    Pull the useful English expressions from this video into Anki
+        https://www.youtube.com/watch?v=UNP03fDSj1U
 
-### ① Anki 설치
+Claude: Here are 10 candidates from the transcript:
 
-[apps.ankiweb.net](https://apps.ankiweb.net/)에서 Anki를 내려받아 설치합니다.
+        | Expression      | Meaning         | Example from video              |
+        |-----------------|-----------------|---------------------------------|
+        | stuck in a rut  | 틀에 박혀 있다   | I felt like I was stuck in a rut|
+        | give it a shot  | 한번 해보다      | Just give it a shot.            |
+        | ...             | ...             | ...                             |
 
-### ② AnkiConnect 애드온 설치
+        Remove or edit anything before I sync them.
 
-Anki가 외부 프로그램과 통신하게 해 주는 부가기능입니다.
+You:    Drop #7, rest looks good
 
-1. Anki 실행 → 메뉴에서 **도구 → 부가기능 → 부가기능 받기**
-2. 코드 입력란에 `2055492159` 입력 → 확인
-3. Anki 재시작
-
-### ③ uv 설치
-
-Python 실행 도구입니다. 터미널에 아래 한 줄을 붙여넣으세요:
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
+Claude: Done — 9 cards added to your "English" deck. ✅
 ```
 
----
+No copy-pasting subtitles. No manual card typing. You review in chat; Anki gets the cards.
 
-## 2. 설치
+## Features
 
-### Claude Code에서 쓰기 (추천 — 제일 쉬움)
+- 🎬 **Any source** — YouTube subtitles (auto-downloaded), webpages, pasted text, local files
+- 🌍 **Any language pair** — learning Chinese with Korean meanings? English with Japanese? Just say so
+- 🧠 **Beyond languages** — memorize C++ syntax, Linux commands, or any facts as Q&A / cloze cards
+- 💬 **Human in the loop** — every card is shown to you in chat before it touches Anki
+- 🔁 **Idempotent syncs** — re-running updates existing cards instead of duplicating them
+- 📦 **Works offline from Anki** — builds a standalone `.apkg` when Anki isn't running
+- 🔌 **One install, two interfaces** — a Claude Code plugin (skill + MCP server) that also works in Claude Desktop or any MCP client
 
-Claude Code 안에서 아래 두 단계면 끝납니다:
+## Quickstart
+
+**Prereqs:** [Anki](https://apps.ankiweb.net/) with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (code `2055492159`), and [`uv`](https://docs.astral.sh/uv/).
+
+In Claude Code:
 
 ```
 /plugin marketplace add initcatcher/Deck-Maker
 ```
 
-그다음 `/plugin` 메뉴에서 `deck-maker` 플러그인을 설치하세요. 스킬과 MCP 서버가 한 번에 등록됩니다.
+Install the `deck-maker` plugin from the marketplace, keep Anki open, and share a link:
 
-### Claude Desktop 등 다른 앱에서 쓰기
+> "Make Anki cards from this video: https://youtube.com/watch?v=..."
 
-MCP 설정 파일에 아래를 추가하세요 (Claude Desktop: 설정 → 개발자 → 설정 편집):
+That's it. Claude asks for your deck once, remembers it, and syncs reviewed cards from then on.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["🎬 YouTube / 🌐 Web / 📄 Text"] --> B["🤖 Claude extracts candidates"]
+    B --> C["💬 You review & edit in chat"]
+    C --> D["🗂️ Anki deck (via AnkiConnect)"]
+    C -.->|Anki not running| E["📦 .apkg file"]
+```
+
+The MCP server stays thin on purpose: it handles the two things Claude can't do alone — downloading YouTube subtitles (`prepare_video`) and writing to Anki (`add_cards`). Everything else (fetching webpages, reading files, choosing good expressions, the review conversation) is Claude.
+
+## Card types
+
+| `note_type` | Card | Best for |
+|---|---|---|
+| `vocab` | expression → meaning + example | words, idioms, phrasal verbs in any language pair |
+| `basic` | question → answer | concepts, definitions, general facts |
+| `cloze` | fill-in-the-blank | syntax, commands, anything better recalled than recognized |
+
+Claude picks the right type from context: a language video becomes `vocab` cards, a C++ tutorial becomes `cloze` cards like `std::vector removes its last element with {{c1::pop_back()}}`.
+
+## Other ways to install
+
+<details>
+<summary><b>Claude Desktop / any MCP client</b></summary>
+
+Add to your MCP configuration (Claude Desktop: Settings → Developer → Edit Config):
 
 ```json
 {
@@ -61,95 +105,36 @@ MCP 설정 파일에 아래를 추가하세요 (Claude Desktop: 설정 → 개�
 }
 ```
 
----
+Runs straight from GitHub — no clone needed. The six tools: `prepare_video`, `add_cards`, `build_apkg`, `list_anki_decks`, `get_config`, `set_config`.
 
-## 3. 사용법
+</details>
 
-**Anki를 켜 둔 상태**에서 Claude에게 자연스럽게 부탁하면 됩니다.
-
-| 하고 싶은 것 | 이렇게 말하세요 |
-|---|---|
-| 유튜브 영어 표현 암기 | "이 영상에서 영어 표현 뽑아서 Anki에 넣어줘 (링크)" |
-| 중국어 등 다른 언어 | "이 중국어 영상에서 단어 뽑아줘. 뜻은 한국어로 (링크)" |
-| 웹페이지·문서로 공부 | "이 페이지 내용으로 Anki 암기 카드 만들어줘 (링크)" |
-| 프로그래밍·명령어 암기 | "방금 배운 리눅스 명령어들 빈칸 카드로 Anki에 넣어줘" |
-
-흐름은 항상 같습니다:
-
-1. Claude가 내용을 읽고 카드 후보를 **표로 보여줍니다**
-2. 빼고 싶은 것, 고치고 싶은 것을 말하세요 ("3번 빼줘", "2번 뜻 바꿔줘")
-3. 확인하면 Anki 덱에 저장됩니다 (덱이 없으면 자동으로 만들어집니다)
-
-처음 쓸 때 어느 덱에 넣을지 물어보고, 선택을 기억해 두므로 다음부터는 묻지 않습니다.
-
-### 카드 종류 (자동으로 골라줌)
-
-| 종류 | 카드 모양 | 이런 것에 |
-|---|---|---|
-| 어휘 (vocab) | 앞: 표현 / 뒤: 뜻·예문 | 단어, 숙어, 구동사 |
-| 문답 (basic) | 앞: 질문 / 뒤: 답 | 개념, 정의, 일반 지식 |
-| 빈칸 (cloze) | 문장 속 빈칸 채우기 | 문법, 명령어, 코드 |
-
----
-
-## 4. 문제가 생기면
-
-| 증상 | 해결 |
-|---|---|
-| "Cannot connect to AnkiConnect" 오류 | Anki가 켜져 있는지, AnkiConnect 애드온이 설치됐는지 확인 (위 준비물 ①②) |
-| Anki를 못 켜는 상황 | "apkg 파일로 만들어줘"라고 하면 `.apkg` 파일을 만들어 줍니다. 더블클릭하면 Anki로 들어갑니다 |
-| 영상에 자막이 없다고 나옴 | 자동 생성 자막을 쓰도록 기본 설정되어 있지만, 그래도 안 되면 그 영상에는 자막이 없는 것입니다 |
-| 예전(v0.1.0)에 만든 카드 | 그대로 잘 작동하지만, 새 카드와는 별개 모델이라 중복 검사 대상에서 제외됩니다 |
-
----
-
-## 5. 자세한 정보 (개발자용)
-
-### MCP 도구 6개
-
-| 도구 | 역할 |
-|---|---|
-| `prepare_video` | 유튜브 자막을 내려받아 대본과 (언어쌍에 맞춘) 추출 규칙을 반환 |
-| `add_cards` | 검토 완료된 카드(vocab/basic/cloze)를 AnkiConnect로 덱에 추가/갱신 |
-| `build_apkg` | Anki가 꺼져 있을 때의 대안 — 독립 `.apkg` 파일 생성 |
-| `list_anki_decks` | 현재 Anki의 덱 목록 조회 |
-| `get_config` / `set_config` | 기본 덱·언어 설정을 `~/.deck-maker/config.json`에 저장/조회 |
-
-설정 키: `default_deck`(기본 덱), `native_lang`(모국어, 기본 Korean), `target_lang`(학습 언어, 기본 English). 저장 위치는 `DECK_MAKER_HOME` 환경변수로 바꿀 수 있습니다.
-
-### CLI (유튜브 → 어휘 카드 전용)
+<details>
+<summary><b>Standalone CLI (YouTube → vocab only)</b></summary>
 
 ```bash
 uv sync
-uv run deck-maker -e "https://www.youtube.com/watch?v=..."   # English 덱으로 바로 동기화
+uv run deck-maker "https://www.youtube.com/watch?v=..." --deck-name "English YouTube"
 ```
 
-`candidates.json`이 없으면 `runs/<video-id>/`에 대본과 프롬프트만 쓰고 멈춥니다.
-파일을 채운 뒤 `uv run deck-maker review <run_dir>` → `uv run deck-maker sync <run_dir> --anki-deck English` 순서로 진행하세요.
+The CLI writes `runs/<video-id>/transcript.txt` + an extraction prompt, pauses for you to fill `candidates.json` (with any LLM), then `review` / `sync` / `build` continue the pipeline. See [README.ko.md](README.ko.md) for the full CLI walkthrough.
 
-### 어휘 카드 JSON 형식
+</details>
 
-```json
-{
-  "candidates": [
-    {
-      "expression": "pay off",
-      "meaning": "성과를 내다",
-      "meaning_target": "to produce a good result",
-      "example": "All that practice paid off."
-    }
-  ]
-}
-```
+## Troubleshooting
 
-`meaning_target`은 선택입니다. 구버전 필드명(`meaning_ko`/`meaning_en`/`example_from_subtitle`)도 그대로 읽힙니다.
+| Symptom | Fix |
+|---|---|
+| `Cannot connect to AnkiConnect` | Open Anki; install the AnkiConnect add-on (code `2055492159`) |
+| Can't keep Anki open | Ask for an `.apkg` file instead — double-click it to import |
+| "No usable subtitles" | The video has no subtitles at all (auto-captions are already tried by default) |
 
-### 테스트
+## Contributing
 
-```bash
-uv run pytest
-```
+Issues and PRs welcome — the codebase is small and deliberately boring: `uv run pytest` runs the whole suite in under a second.
 
-### 요구사항
+If Deck Maker saved you some typing, **a ⭐ helps other learners find it.**
 
-Python 3.13+, [uv](https://docs.astral.sh/uv/), Anki + [AnkiConnect](https://ankiweb.net/shared/info/2055492159) (라이브 동기화용 — `.apkg`만 만들 거면 불필요)
+## License
+
+[MIT](LICENSE)
